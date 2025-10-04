@@ -3,3 +3,4 @@ gtts==2.5.0
 flask-cors==4.0.0
 langdetect==1.0.9
 gunicorn==21.2.0
+bytez

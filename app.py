@@ -2,6 +2,7 @@ from flask import Flask, request, jsonify, send_file
 from flask_cors import CORS
 from gtts import gTTS
 from langdetect import detect, detect_langs, DetectorFactory
+from bytez import Bytez
 import os
 import tempfile
 import uuid
@@ -21,11 +22,12 @@ os.makedirs(AUDIO_DIR, exist_ok=True)
 @app.route('/', methods=['GET'])
 def home():
     return jsonify({
-        'message': 'Google Text-to-Speech API',
+        'message': 'Google Text-to-Speech API & Video Generation',
         'version': '1.0.0',
         'endpoints': {
             '/': 'API information',
             '/tts': 'Convert text to speech (POST)',
+            '/video': 'Generate video from text (POST)',
             '/detect': 'Detect language from text (POST)',
             '/languages': 'Get supported languages (GET)',
             '/health': 'Health check (GET)'
@@ -135,6 +137,41 @@ def text_to_speech():
 
     except ValueError as e:
         return jsonify({'error': f'Invalid language code: {str(e)}'}), 400
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/video', methods=['POST'])
+def generate_video():
+    try:
+        data = request.get_json()
+
+        if not data or 'prompt' not in data:
+            return jsonify({'error': 'Missing required field: prompt'}), 400
+
+        prompt = data['prompt']
+
+        if not prompt.strip():
+            return jsonify({'error': 'Prompt cannot be empty'}), 400
+
+        # Get Bytez API key from environment
+        bytez_api_key = os.environ.get('BYTEZ_API_KEY')
+        if not bytez_api_key:
+            return jsonify({'error': 'BYTEZ_API_KEY environment variable not set'}), 500
+
+        # Initialize Bytez SDK
+        sdk = Bytez(bytez_api_key)
+
+        # Choose the video generation model
+        model = sdk.model("ali-vilab/text-to-video-ms-1.7b")
+
+        # Generate video
+        error, output = model.run(prompt)
+
+        if error:
+            return jsonify({'error': error}), 500
+
+        return jsonify({'output': output})
+
     except Exception as e:
         return jsonify({'error': str(e)}), 500
 
